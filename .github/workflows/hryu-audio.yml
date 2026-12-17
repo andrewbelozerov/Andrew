@@ -17,19 +17,10 @@ jobs:
           root=pathlib.Path("audio02")
           root.mkdir()
           sources=[
-            ("H01","human","Joseph Sardin","CC0","https://bigsoundbank.com/grumpy-pig-2-s1659.html","https://bigsoundbank.com/UPLOAD/mp3/1659.mp3"),
-            ("H02","human","Joseph Sardin","CC0","https://bigsoundbank.com/grumpy-pig-1-s1658.html","https://bigsoundbank.com/UPLOAD/mp3/1658.mp3"),
-            ("H03","human","fernandesbljr","CC0","https://freesound.org/people/fernandesbljr/sounds/391306/",""),
-            ("H04","human","Vaporpup","CC0","https://freesound.org/people/Vaporpup/sounds/571286/",""),
-            ("H05","human","hobomechanistic","CC0","https://freesound.org/people/hobomechanistic/sounds/836488/",""),
-            ("H06","human","Nicholas Judy","CC0","https://freesound.org/people/designerschoice/sounds/805068/",""),
-            ("P01","pig","gibarroule","CC0","https://freesound.org/people/gibarroule/sounds/365135/",""),
-            ("P02","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233169/",""),
-            ("P03","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233173/",""),
-            ("P04","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233184/",""),
-            ("P05","pig","tompallant","CC0","https://freesound.org/people/tompallant/sounds/257858/",""),
-            ("P06","pig","krzpia","CC0","https://freesound.org/people/krzpia/sounds/510974/",""),
-            ("P07","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233164/","")
+            ("P08","pig","felix.blume","CC0","https://freesound.org/people/felix.blume/sounds/158746/",""),
+            ("P09","pig","odilonmarcenaro","CC0","https://freesound.org/people/odilonmarcenaro/sounds/121949/",""),
+            ("P10","pig","wwstudioswastaken","CC0","https://freesound.org/people/wwstudioswastaken/sounds/620078/",""),
+            ("P11","pig","zachrau","CC0","https://freesound.org/people/zachrau/sounds/449577/","")
           ]
           def get(url):
               req=urllib.request.Request(url,headers={"User-Agent":"HRYU-Audio-Lab/2.0 (educational collection)","Accept":"*/*"})
@@ -67,6 +58,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HRYU-AUDIO02-candidates
+          name: HRYU-AUDIO02-extra
           path: audio02/
           retention-days: 7
