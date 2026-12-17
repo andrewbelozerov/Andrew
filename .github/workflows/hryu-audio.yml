@@ -1,4 +1,4 @@
-name: HRYU audio library
+name: HRYU AUDIO-02 candidate acquisition
 on: [push]
 permissions:
   contents: read
@@ -7,82 +7,63 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Ensure FFmpeg
-        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y ffmpeg)
-      - name: Collect licensed recordings
+      - name: Collect public licensed listening copies
         shell: bash
         run: |
           python3 - <<'PY'
-          import urllib.request, hashlib, pathlib, subprocess, wave, array, math, json, statistics
-          root=pathlib.Path("hryu-audio")
+          import urllib.request, pathlib, re, html, hashlib, json, subprocess, concurrent.futures
+          root=pathlib.Path("audio02")
           root.mkdir()
           sources=[
-            ("human","Man grunts like pig.ogg","stilgar","Public Domain","https://commons.wikimedia.org/wiki/File:Man_grunts_like_pig.ogg"),
-            ("pig","Pig grunt - Erdie.ogg","Erdie","CC BY 3.0","https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg"),
-            ("farm","Domestic pig grunting.webm","NatalieMaynor","CC BY 2.0","https://commons.wikimedia.org/wiki/File:Domestic_pig_grunting.webm")]
-          records=[]
-          errors=[]
-          for key,name,author,license,page in sources:
-            try:
-              from urllib.parse import quote
-              n=name.replace(" ","_")
-              h=hashlib.md5(n.encode()).hexdigest()
-              url="https://upload.wikimedia.org/wikipedia/commons/"+h[0]+"/"+h[:2]+"/"+quote(n)
-              req=urllib.request.Request(url,headers={"User-Agent":"HRYU-Audio-Lab/1.0 (educational audio sample collection)"})
-              with urllib.request.urlopen(req,timeout=25) as response:
-                data=response.read(6000000)
-              if len(data)>=6000000 or data[:4] not in (b"OggS",b"\x1aE\xdf\xa3"): raise ValueError("unexpected media")
-              original=pathlib.Path(key+pathlib.Path(name).suffix)
-              original.write_bytes(data)
-              (root / original.name).write_bytes(data)
-              tmp=pathlib.Path(key+".wav")
-              subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-i",str(original),"-vn","-ac","1","-ar","16000","-c:a","pcm_s16le",str(tmp)],check=True)
-              with wave.open(str(tmp)) as w: samples=array.array("h",w.readframes(w.getnframes()))
-              step=320
-              energy=[math.sqrt(sum(x*x for x in samples[i:i+step])/max(1,len(samples[i:i+step]))) for i in range(0,len(samples),step)]
-              threshold=max(100,max(energy)*0.045)
-              active=[i for i,e in enumerate(energy) if e>threshold]
-              intervals=[]
-              for i in active:
-                if not intervals or i-intervals[-1][1]>8: intervals.append([i,i])
-                else: intervals[-1][1]=i
-              spans=[(max(0,(a-3)*step),min(len(samples),(b+4)*step)) for a,b in intervals if b-a>=3]
-              if key=="pig" and not spans: spans=[(0,len(samples))]
-              candidates=[]
-              if key=="human":
-                singles=[s for s in spans if (s[1]-s[0])/16000<=2.2]
-                singles.sort(key=lambda s:s[1]-s[0])
-                candidates += [("short",s) for s in singles[:3]]
-                candidates += [("long",s) for s in singles[-3:] if s not in singles[:3]]
-                candidates += [("series",(spans[i][0],spans[i+2][1])) for i in range(0,len(spans)-2,3) if spans[i+2][1]-spans[i][0]<=64000][:3]
-              elif key=="pig": candidates=[("short",(0,len(samples)))]
-              else:
-                candidates=[("short",s) for s in spans[:2] if s[1]-s[0]<=32000]
-                if len(spans)>=2 and spans[-1][1]-spans[0][0]<=64000: candidates.append(("series",(spans[0][0],spans[-1][1])))
-              for j,(mode,(a,b)) in enumerate(candidates):
-                segment=samples[a:b]
-                peak=max(map(abs,segment),default=0)
-                if not peak: continue
-                gain=min(3,26000/peak)
-                segment=array.array("h",(round(x*gain) for x in segment))
-                out=root/f"{key}-{mode}-{j+1:02}.wav"
-                with wave.open(str(out),"wb") as w:
-                  w.setparams((1,2,16000,0,"NONE","not compressed"))
-                  w.writeframes(segment.tobytes())
-                records.append(dict(file=out.name,source=page,url=url,author=author,license=license,source_sha256=hashlib.sha256(data).hexdigest(),sha256=hashlib.sha256(out.read_bytes()).hexdigest(),start=a/16000,end=b/16000,seconds=len(segment)/16000,mode=mode,subject="human" if key=="human" else "pig",review="automatic candidate; listening required",changes="trim, mono 16 kHz PCM, peak normalization"))
-              print(key,"downloaded",len(data),"bytes",len(candidates),"candidates",flush=True)
-            except Exception as e:
-              errors.append({"source":page,"error":str(e)})
-              print(key,type(e).__name__,str(e),flush=True)
-          (root/"manifest.json").write_text(json.dumps({"clips":records,"errors":errors},indent=2),encoding="utf8")
-          print("CLIPS",len(records),"BYTES",sum(p.stat().st_size for p in root.glob("*.wav")),flush=True)
-          assert any(r["subject"]=="human" for r in records), "No human audio"
-          assert any(r["subject"]=="pig" for r in records), "No pig audio"
+            ("H01","human","Joseph Sardin","CC0","https://bigsoundbank.com/grumpy-pig-2-s1659.html","https://bigsoundbank.com/UPLOAD/mp3/1659.mp3"),
+            ("H02","human","Joseph Sardin","CC0","https://bigsoundbank.com/grumpy-pig-1-s1658.html","https://bigsoundbank.com/UPLOAD/mp3/1658.mp3"),
+            ("H03","human","fernandesbljr","CC0","https://freesound.org/people/fernandesbljr/sounds/391306/",""),
+            ("H04","human","Vaporpup","CC0","https://freesound.org/people/Vaporpup/sounds/571286/",""),
+            ("H05","human","hobomechanistic","CC0","https://freesound.org/people/hobomechanistic/sounds/836488/",""),
+            ("H06","human","Nicholas Judy","CC0","https://freesound.org/people/designerschoice/sounds/805068/",""),
+            ("P01","pig","gibarroule","CC0","https://freesound.org/people/gibarroule/sounds/365135/",""),
+            ("P02","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233169/",""),
+            ("P03","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233173/",""),
+            ("P04","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233184/",""),
+            ("P05","pig","tompallant","CC0","https://freesound.org/people/tompallant/sounds/257858/",""),
+            ("P06","pig","krzpia","CC0","https://freesound.org/people/krzpia/sounds/510974/",""),
+            ("P07","pig","JarredGibb","CC0","https://freesound.org/people/JarredGibb/sounds/233164/","")
+          ]
+          def get(url):
+              req=urllib.request.Request(url,headers={"User-Agent":"HRYU-Audio-Lab/2.0 (educational collection)","Accept":"*/*"})
+              with urllib.request.urlopen(req,timeout=18) as r: return r.read(12000000),r.geturl()
+          def acquire(s):
+              key,subject,author,license,page,url=s
+              record=dict(id=key,subject=subject,author=author,license=license,page=page,review="NOT LISTENED",source_kind="public listening copy")
+              try:
+                  if not url:
+                      raw,_=get(page)
+                      body=html.unescape(raw.decode("utf8","replace")).replace("\\/","/")
+                      sid=page.rstrip("/").split("/")[-1]
+                      urls=list(dict.fromkeys(re.findall(r'https?://[^\s"<>]+?\.(?:mp3|ogg)(?:\?[^\s"<>]*)?',body)))
+                      urls=[u for u in urls if "freesound.org" in u and sid+"_" in u and "/previews/" in u]
+                      urls.sort(key=lambda u: ("hq" not in u,".mp3" not in u))
+                      if not urls: raise ValueError("No public preview URL in source HTML")
+                      url=urls[0]
+                  data,final=get(url)
+                  out=root/(key+".mp3" if ".mp3" in url else key+".ogg")
+                  out.write_bytes(data)
+                  probe=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration:stream=codec_name,sample_rate,channels","-of","json",str(out)],capture_output=True,text=True,check=True)
+                  record.update(status="downloaded",url=final,file=out.name,bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),probe=json.loads(probe.stdout))
+              except Exception as e:
+                  record.update(status="blocked",error=str(e))
+                  for ext in [".mp3",".ogg"]:
+                      (root/(key+ext)).unlink(missing_ok=True)
+              print(key,record["status"],record.get("error",record.get("bytes")),flush=True)
+              return record
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              records=list(pool.map(acquire,sources))
+          (root/"manifest.json").write_text(json.dumps(records,indent=2),encoding="utf8")
           PY
-      - name: Upload library and provenance
+      - name: Archive listening copies
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HRYU-audio-candidates
-          path: hryu-audio/
+          name: HRYU-AUDIO02-candidates
+          path: audio02/
           retention-days: 7
