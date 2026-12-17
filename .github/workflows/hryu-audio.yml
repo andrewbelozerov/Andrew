@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: Ensure FFmpeg tools
+        run: command -v ffprobe || (sudo apt-get update -q && sudo apt-get install -y ffmpeg)
       - name: Collect public licensed listening copies
         shell: bash
         run: |
@@ -47,6 +49,7 @@ jobs:
                       url=urls[0]
                   data,final=get(url)
                   out=root/(key+".mp3" if ".mp3" in url else key+".ogg")
+                  if len(data)<256 or data.lstrip().startswith(b"<"): raise ValueError("Not an audio response")
                   out.write_bytes(data)
                   probe=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration:stream=codec_name,sample_rate,channels","-of","json",str(out)],capture_output=True,text=True,check=True)
                   record.update(status="downloaded",url=final,file=out.name,bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),probe=json.loads(probe.stdout))
